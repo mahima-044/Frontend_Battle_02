@@ -10,6 +10,8 @@ const DEFAULT_METRICS: DashboardMetrics = {
   robotCount: 0,
   totalRoiSum: 0,
   totalProjectCount: 0,
+  totalRevenue: 0,
+  totalCustomers: 0,
 };
 
 const EMPTY_ARRAY: Project[] = [];

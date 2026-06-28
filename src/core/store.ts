@@ -138,7 +138,10 @@ export class RpaStore {
       Object.keys(update).forEach((key) => {
         if (key === 'internal_uid') return;
 
-        const newValue = update[key];
+        let newValue = update[key];
+        if (typeof newValue === 'number' && isNaN(newValue)) {
+          newValue = 0;
+        }
         const oldValue = (oldRow as unknown as Record<string, string | number | boolean | undefined>)[key];
 
         if (newValue !== oldValue) {
@@ -289,6 +292,8 @@ export class RpaStore {
       robotCount: 0,
       totalRoiSum: 0,
       totalProjectCount: 0,
+      totalRevenue: 0,
+      totalCustomers: 0,
     };
   }
 

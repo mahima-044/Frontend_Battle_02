@@ -5,10 +5,20 @@ import { MetricCards } from './MetricCards';
 import { Sidebar } from './Sidebar';
 import { StatusBar } from './StatusBar';
 import { Footer } from './Footer';
+import { DataGrid } from '../grid/DataGrid';
+import { useAnalyticsEngine } from '../../hooks/useAnalyticsEngine';
+import { AnalyticsOverlay } from './AnalyticsOverlay';
+import { useViewStore } from '../../hooks/useViewStore';
+import { useRpaViewContext } from '../../core/view-context';
 
 export const DashboardLayout: React.FC = () => {
   const { store, scheduler, loading, error } = useRpaStoreContext();
   const [isPaused, setIsPaused] = useState(() => scheduler?.getIsPaused() ?? false);
+  const [isAnalyticsOpen, setIsAnalyticsOpen] = useState(false);
+
+  const filteredProjects = useViewStore();
+  const { filters } = useRpaViewContext();
+  const { chartData, isLoading, triggerAnalysis, resetAnalytics } = useAnalyticsEngine();
 
   const togglePause = useCallback(() => {
     if (!scheduler) return;
@@ -20,6 +30,29 @@ export const DashboardLayout: React.FC = () => {
       setIsPaused(true);
     }
   }, [scheduler]);
+
+  const handleToggleAnalytics = useCallback(() => {
+    if (!scheduler) return;
+
+    if (isAnalyticsOpen) {
+      setIsAnalyticsOpen(false);
+      resetAnalytics();
+    } else {
+      const hasActiveFilters =
+        filters.industry.length > 0 ||
+        filters.country.length > 0 ||
+        filters.status.length > 0 ||
+        filters.aiEnabled !== 'All' ||
+        filters.cloudDeployment !== 'All';
+
+      const snapshot = hasActiveFilters
+        ? structuredClone(filteredProjects)
+        : scheduler.getSnapshot();
+
+      triggerAnalysis(snapshot);
+      setIsAnalyticsOpen(true);
+    }
+  }, [scheduler, isAnalyticsOpen, filteredProjects, filters, triggerAnalysis, resetAnalytics]);
 
   if (loading) {
     return (
@@ -39,7 +72,7 @@ export const DashboardLayout: React.FC = () => {
           <span className="text-4xl">⚠️</span>
           <h2 className="text-lg font-bold">Failed to Initialize Telemetry Stream</h2>
           <p className="text-xs text-slate-400 leading-relaxed">
-            {error.message || 'An unexpected parser or configuration error occurred.'}
+            {error || 'An unexpected parser or configuration error occurred.'}
           </p>
         </div>
       </div>
@@ -47,32 +80,22 @@ export const DashboardLayout: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-cyan-500/30">
+    <div className="h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-cyan-500/30 overflow-hidden">
       {/* Header (Presentational controls) */}
-      <Header isPaused={isPaused} onTogglePause={togglePause} />
+      <Header isPaused={isPaused} onTogglePause={togglePause} onToggleAnalytics={handleToggleAnalytics} />
 
       {/* Main Workspace */}
-      <div className="flex-1 flex flex-col lg:flex-row">
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
         {/* Left Control Sidebar */}
-        <Sidebar />
+        <Sidebar isWorkerBusy={isLoading} />
 
         {/* Right Dashboard Body */}
-        <main className="flex-1 p-6 flex flex-col gap-6 overflow-y-auto max-w-[1600px] mx-auto w-full">
+        <main className="flex-1 p-6 flex flex-col gap-6 overflow-hidden max-w-[1600px] mx-auto w-full">
           {/* Summary metrics row */}
           <MetricCards />
 
-          {/* Table / Grid Container Placeholder */}
-          <div className="flex-1 min-h-[400px] bg-slate-900/40 border border-slate-800 rounded-xl flex flex-col items-center justify-center p-8 text-center shadow-lg shadow-slate-950/20">
-            <div className="w-16 h-16 rounded-full bg-slate-950/60 border border-slate-800 flex items-center justify-center mb-4">
-              <span className="text-cyan-400 font-mono text-xl animate-pulse font-bold">2B</span>
-            </div>
-            <h3 className="text-slate-200 font-mono text-sm uppercase tracking-wider font-semibold">
-              Data Virtualization Grid
-            </h3>
-            <p className="text-xs text-slate-500 max-w-sm mt-2 leading-relaxed">
-              Virtualized Data Grid will be implemented in Sprint 2B. This container will dynamically present 50,000 projects with scrolling, sorting, and inline updates.
-            </p>
-          </div>
+          {/* Table / Grid Container */}
+          <DataGrid />
 
           {/* Diagnostics Status Panel */}
           <StatusBar isPaused={isPaused} totalRecords={store ? store.getRows().length : 0} />
@@ -81,6 +104,18 @@ export const DashboardLayout: React.FC = () => {
 
       {/* Footer */}
       <Footer />
+
+      {/* Analytics Dashboard overlay */}
+      <AnalyticsOverlay
+        isOpen={isAnalyticsOpen}
+        onClose={() => {
+          setIsAnalyticsOpen(false);
+          resetAnalytics();
+        }}
+        isLoading={isLoading}
+        data={chartData}
+      />
+
     </div>
   );
 };

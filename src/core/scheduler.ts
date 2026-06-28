@@ -1,5 +1,5 @@
 import { RpaStore } from './store';
-import { TelemetryUpdate } from './types';
+import { TelemetryUpdate, Project } from './types';
 
 /**
  * StreamScheduler operates as the orchestration layer between dataStream.js and the RpaStore.
@@ -70,6 +70,13 @@ export class StreamScheduler {
   private handleIncomingBatch(batch: TelemetryUpdate[]): void {
     if (!this.isConnected) return;
     this.queue.push(...batch);
+
+    if (this.queue.length > 5000) {
+      this.queue = this.queue.slice(-4000);
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn('⚠️ [StreamScheduler] Telemetry backpressure detected. Retention sliced to last 4000 elements.');
+      }
+    }
   }
 
   /**
@@ -156,5 +163,32 @@ export class StreamScheduler {
    */
   public getIsPaused(): boolean {
     return this.isPaused;
+  }
+
+  /**
+   * Generates a deep clone snapshot of the master list for worker analytics ingestion.
+   *
+   * @returns An immutable copy of the raw projects list.
+   */
+  public getSnapshot(): Project[] {
+    return structuredClone(this.store.getRows());
+  }
+
+  /**
+   * Checks whether telemetry is actively streaming.
+   *
+   * @returns True if streaming, false if paused or idle.
+   */
+  public getIsStreaming(): boolean {
+    return this.isConnected && !this.isPaused;
+  }
+
+  /**
+   * Returns the current backlog queue size.
+   *
+   * @returns Length of the queue array.
+   */
+  public getQueueSize(): number {
+    return this.queue.length;
   }
 }

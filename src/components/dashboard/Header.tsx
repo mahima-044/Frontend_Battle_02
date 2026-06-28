@@ -3,9 +3,10 @@ import React, { useEffect, useState } from 'react';
 interface HeaderProps {
   isPaused: boolean;
   onTogglePause: () => void;
+  onToggleAnalytics: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = React.memo(({ isPaused, onTogglePause }) => {
+export const Header: React.FC<HeaderProps> = React.memo(({ isPaused, onTogglePause, onToggleAnalytics }) => {
   const [lastUpdate, setLastUpdate] = useState<string>('Just now');
 
   useEffect(() => {
@@ -73,10 +74,16 @@ export const Header: React.FC<HeaderProps> = React.memo(({ isPaused, onTogglePau
 
           {/* Analytics View Button */}
           <button
-            disabled
-            className="cursor-not-allowed px-4 py-1.5 rounded-lg text-xs font-semibold font-mono tracking-wide bg-slate-850 text-slate-600 border border-slate-800/80"
+            disabled={!isPaused}
+            onClick={onToggleAnalytics}
+            title={!isPaused ? 'Pause stream to generate analytics snapshot' : undefined}
+            className={`px-4 py-1.5 rounded-lg text-xs font-semibold font-mono tracking-wide transition-all border shadow-sm ${
+              isPaused
+                ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30 hover:bg-cyan-500/20 active:scale-95 cursor-pointer'
+                : 'bg-slate-900 text-slate-600 border-slate-850 cursor-not-allowed'
+            }`}
           >
-            ANALYTICS (S3)
+            📊 ANALYTICS (S3)
           </button>
         </div>
       </div>
